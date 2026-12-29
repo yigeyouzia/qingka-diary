@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Rebuild and test before making a self-contained local bundle. Never copy user data.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+./scripts/verify
+version=$(node -p "require('./web/package.json').version")
+mkdir -p releases
+archive="releases/kaluli-$version-$(date +%Y%m%d-%H%M%S).zip"
+zip -q -r "$archive" \
+  README.md AGENTS.md DELIVERY.md CHANGELOG.md start.command \
+  .gitignore .java-version .nvmrc .github/workflows/verify.yml docs scripts \
+  server/mvnw server/mvnw.cmd server/.mvn/wrapper/maven-wrapper.properties server/pom.xml server/src server/target/kaluli.jar \
+  web/package.json web/package-lock.json web/index.html web/tsconfig.json web/vite.config.ts web/playwright.config.ts \
+  web/src web/public web/test \
+  -x '*.DS_Store' '*.log' '*.db' '*.env' '*.env.*' '*.local' '*.pem' '*.key'
+node -e 'const fs = require("node:fs"); const name = process.argv[1]; const sum = require("node:crypto").createHash("sha256").update(fs.readFileSync(name)).digest("hex"); fs.writeFileSync(name + ".sha256", sum + "  " + name + "\n")' "$archive"
+echo "$archive"
