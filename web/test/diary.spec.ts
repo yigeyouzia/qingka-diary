@@ -95,3 +95,61 @@ test('no horizontal overflow at phone, tablet and desktop sizes', async ({page})
     expect(await page.locator('.meal-card').evaluateAll(cards => cards.every(el => el.scrollWidth <= el.clientWidth+2))).toBe(true)
   }
 })
+
+test('one explicit recognition returns editable estimates and never saves automatically', async ({page}) => {
+  await page.setViewportSize({width:320, height:760})
+  await page.route('**/api/v1/health', route => route.fulfill({json:{photoRecognition:true}}))
+  const posts: string[] = []
+  page.on('request', req => { if (req.method() !== 'GET') posts.push(new URL(req.url()).pathname) })
+  await page.route('**/api/v1/meal-estimates', async route => {
+    const request = route.request()
+    expect(request.headers()['content-type']).toBe('image/jpeg')
+    expect(request.postDataBuffer()?.subarray(0,2).toString('hex')).toBe('ffd8')
+    await route.fulfill({json:{
+      mealName:'示例餐', aiTotalCalories:620, note:'用油待确认',
+      foodItems:[{name:'米饭',weight:150,calories:180},{name:'鸡肉',weight:null,calories:390}]
+    }})
+  })
+  await page.getByText('拍照记录').click()
+  await page.getByLabel('选择餐食照片').setInputFiles('src/assets/meals.webp')
+  await expect(page.getByRole('button', {name:'识别这顿饭'})).toBeEnabled()
+  expect(posts).toEqual([])
+  await page.getByRole('button', {name:'识别这顿饭'}).press('Enter')
+  const result = page.getByRole('region', {name:'识别结果'})
+  await expect(result).toContainText('620 千卡')
+  await expect(result).toContainText('明细合计 570 千卡')
+  await expect(result).toContainText('重量未知')
+  await expect(page.getByLabel('食物名称')).toHaveValue('')
+  await page.getByRole('button', {name:'填入名称和热量'}).click()
+  await expect(page.getByLabel('食物名称')).toHaveValue('示例餐')
+  await expect(page.getByLabel('热量（千卡）')).toHaveValue('620')
+  await page.getByLabel('热量（千卡）').fill('560')
+  expect(await page.locator('dialog').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.gauge strong')).toHaveText('780')
+  expect(posts).toEqual(['/api/v1/meal-estimates'])
+})
+
+test('recognition errors preserve manual input and removing photo cancels waiting', async ({page}) => {
+  await page.route('**/api/v1/health', route => route.fulfill({json:{photoRecognition:true}}))
+  let release!: () => void
+  const hold = new Promise<void>(resolve => { release = resolve })
+  let calls = 0
+  await page.route('**/api/v1/meal-estimates', async route => {
+    if (++calls > 1) await hold
+    await route.fulfill({status:422,json:{error:'NO_FOOD'}})
+  })
+  await page.getByText('拍照记录').click()
+  await page.getByLabel('食物名称').fill('手动名称')
+  await page.getByLabel('选择餐食照片').setInputFiles('src/assets/meals.webp')
+  await page.getByRole('button', {name:'识别这顿饭'}).click()
+  await expect(page.getByRole('alert')).toContainText('没有辨认出食物')
+  await page.getByRole('button', {name:'识别这顿饭'}).click()
+  await expect(page.getByRole('button', {name:'正在识别…'})).toBeDisabled()
+  await expect.poll(() => calls).toBe(2)
+  await page.getByRole('button', {name:'移除照片'}).click()
+  release()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByLabel('食物名称')).toHaveValue('手动名称')
+  await expect(page.getByLabel('选择餐食照片')).toBeAttached()
+})
