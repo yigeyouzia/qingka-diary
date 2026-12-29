@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../server"
+source ../scripts/java-env.sh
+for goal in "$@"; do
+  case "$goal" in
+    test|package|verify|install|integration-test|surefire:test)
+      exec ../scripts/test-mysql ./mvnw "$@" ;;
+  esac
+done
+case " $* " in
+  *" spring-boot:run "*|*" exec:java "*) source ../scripts/mysql-env.sh ;;
+esac
+exec ./mvnw "$@"

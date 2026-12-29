@@ -1,0 +1,5 @@
+* text=auto
+server/mvnw text eol=lf
+server/mvnw.cmd text eol=crlf
+scripts/* text eol=lf
+start.command text eol=lf

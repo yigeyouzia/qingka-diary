@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# 退出时只清理本次成功创建的临时库，测试失败也会执行。
+set -euo pipefail
+source "$(dirname "$0")/mysql-env.sh"
+if [[ ! -x "$(command -v mysql || true)" && -x /usr/local/mysql/bin/mysql ]]; then
+  export PATH="/usr/local/mysql/bin:$PATH"
+fi
+# 仅用本机 MySQL 客户端管理临时库，密码通过进程环境传递。
+run_mysql() {
+  MYSQL_PWD="$KALULI_DB_PASSWORD" mysql --no-defaults --protocol=TCP -h 127.0.0.1 \
+    -P "${KALULI_DB_PORT:-3306}" -u "$KALULI_DB_USERNAME" -e "$1"
+}
+test_db="kaluli_test_$(openssl rand -hex 10)"
+readonly test_db
+run_mysql "CREATE DATABASE $test_db CHARACTER SET utf8mb4"
+trap 'run_mysql "DROP DATABASE $test_db"' EXIT
+export KALULI_TEST_DB="$test_db" KALULI_DB_NAME="$test_db"
+unset SPRING_DATASOURCE_URL SPRING_FLYWAY_URL SPRING_FLYWAY_SCHEMAS SPRING_APPLICATION_JSON
+"$@"
