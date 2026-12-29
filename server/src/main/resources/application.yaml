@@ -1,0 +1,37 @@
+server:
+  address: 127.0.0.1
+  port: ${PORT:8080}
+
+kaluli:
+  database: ${KALULI_DB_NAME:kaluli}
+
+spring:
+  application:
+    name: kaluli
+  datasource:
+    url: "jdbc:mysql://127.0.0.1:${KALULI_DB_PORT:3306}/${kaluli.database}?characterEncoding=UTF-8&connectionTimeZone=%2B00:00&forceConnectionTimeZoneToSession=true"
+    username: ${KALULI_DB_USERNAME}
+    password: ${KALULI_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 6
+      minimum-idle: 1
+  flyway:
+    clean-disabled: true
+  sql:
+    init:
+      mode: never
+  servlet:
+    multipart:
+      enabled: false
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: cn.kaluli.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  global-config:
+    banner: false

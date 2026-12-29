@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.kaluli.mapper.CheckInMapper">
+    <insert id="recordOnce">
+        INSERT INTO tb_check_in (recorded_on, checked_at)
+        VALUES (#{day}, CURRENT_TIMESTAMP(6)) AS incoming
+        ON DUPLICATE KEY UPDATE recorded_on = incoming.recorded_on
+    </insert>
+</mapper>

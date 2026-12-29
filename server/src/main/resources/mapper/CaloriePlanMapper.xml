@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.kaluli.mapper.CaloriePlanMapper">
+    <insert id="upsert">
+        INSERT INTO tb_calorie_plan (starts_on, target_kcal, goal, height_cm, weight_kg)
+        VALUES (#{startsOn}, #{targetKcal}, #{goal}, #{heightCm}, #{weightKg}) AS incoming
+        ON DUPLICATE KEY UPDATE
+            target_kcal = incoming.target_kcal,
+            goal = incoming.goal,
+            height_cm = incoming.height_cm,
+            weight_kg = incoming.weight_kg
+    </insert>
+</mapper>
