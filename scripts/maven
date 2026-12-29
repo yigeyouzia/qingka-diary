@@ -9,6 +9,7 @@ for goal in "$@"; do
   esac
 done
 case " $* " in
-  *" spring-boot:run "*|*" exec:java "*) source ../scripts/mysql-env.sh ;;
+  *" spring-boot:run "*) source ../scripts/mysql-env.sh; source ../scripts/vision-env.sh ;;
+  *" exec:java "*) source ../scripts/mysql-env.sh ;;
 esac
 exec ./mvnw "$@"

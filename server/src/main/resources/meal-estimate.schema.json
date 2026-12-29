@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mealName", "aiTotalCalories", "foodItems", "note"],
+  "properties": {
+    "mealName": { "type": "string" },
+    "aiTotalCalories": { "type": ["integer", "null"] },
+    "foodItems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "weight", "calories"],
+        "properties": {
+          "name": { "type": "string" },
+          "weight": { "type": ["number", "null"] },
+          "calories": { "type": ["number", "null"] }
+        }
+      }
+    },
+    "note": { "type": "string" }
+  }
+}

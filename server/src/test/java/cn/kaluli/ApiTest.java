@@ -144,6 +144,11 @@ class ApiTest extends MySqlTest {
 
     @Test void noProviderOrApiKeyRequired() throws Exception {
         assertThat(request("GET", "health", "", 200).get("photoRecognition").asBoolean()).isFalse();
+        var req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/meal-estimates"))
+                .header("Content-Type", "image/jpeg").POST(HttpRequest.BodyPublishers.ofByteArray(new byte[]{1})).build();
+        var response = client.send(req, HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(503);
+        assertThat(mapper.readTree(response.body()).get("error").asString()).isEqualTo("VISION_DISABLED");
         var message = MealPhotoMessage.fromSanitizedJpeg(new byte[]{1,2,3});
         assertThat(message.hasContentBlocks(ImageBlock.class)).isTrue();
         assertThat(message.getTextContent()).contains("确认");

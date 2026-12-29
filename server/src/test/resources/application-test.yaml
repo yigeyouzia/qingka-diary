@@ -1,3 +1,7 @@
+kaluli:
+  vision:
+    api-key: ""
+
 spring:
   datasource:
     hikari:

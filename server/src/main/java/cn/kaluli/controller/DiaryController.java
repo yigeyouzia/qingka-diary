@@ -2,6 +2,7 @@ package cn.kaluli.controller;
 
 import cn.kaluli.dto.Diary;
 import cn.kaluli.service.IDiaryService;
+import cn.kaluli.service.IMealEstimateService;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.Map;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class DiaryController {
     private final IDiaryService diary;
+    private final IMealEstimateService estimates;
 
     /**
      * 供本机启动程序和网页检查服务状态。
@@ -25,7 +27,7 @@ public class DiaryController {
      */
     @GetMapping("/health")
     Map<String, Object> health() {
-        return Map.of("status", "UP", "today", diary.today(), "photoRecognition", false);
+        return Map.of("status", "UP", "today", diary.today(), "photoRecognition", estimates.available());
     }
 
     /**

@@ -6,6 +6,7 @@ if [[ ! -f server/target/kaluli.jar ]]; then
   ./scripts/build
 fi
 source ./scripts/mysql-env.sh
+source ./scripts/vision-env.sh
 cd server
 echo "轻卡日记  http://127.0.0.1:${PORT:-8080}/"
 exec java -jar target/kaluli.jar "$@"

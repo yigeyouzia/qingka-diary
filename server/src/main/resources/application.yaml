@@ -4,6 +4,16 @@ server:
 
 kaluli:
   database: ${KALULI_DB_NAME:kaluli}
+  vision:
+    api-key: "${DASHSCOPE_API_KEY:}"
+    model: qwen3-vl-plus
+    base-url: "${DASHSCOPE_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}"
+    timeout: 35s
+
+# 模型客户端的调试日志可能包含图片内容和响应原文。
+logging:
+  level:
+    io.agentscope: "OFF"
 
 spring:
   application:
