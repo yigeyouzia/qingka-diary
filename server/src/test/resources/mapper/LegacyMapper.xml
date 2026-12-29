@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.kaluli.legacy.LegacyMapper">
+    <!-- 仅用于离线读取旧版 H2 备份。 -->
+    <select id="days" resultType="java.time.LocalDate">
+        SELECT recorded_on FROM check_ins ORDER BY recorded_on
+    </select>
+    <select id="plans" resultType="cn.kaluli.dto.Diary$Plan">
+        SELECT starts_on, goal, target, height_cm, weight_kg FROM plans ORDER BY starts_on
+    </select>
+    <select id="meals" resultType="cn.kaluli.legacy.LegacyMapper$Entry">
+        SELECT CAST(id AS VARCHAR), recorded_on, category, name, kcal, created_at
+        FROM meals ORDER BY created_at, CAST(id AS VARCHAR)
+    </select>
+</mapper>

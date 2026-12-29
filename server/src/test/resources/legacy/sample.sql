@@ -1,0 +1,7 @@
+INSERT INTO check_ins VALUES ('2024-02-29');
+INSERT INTO plans VALUES ('2024-02-28', 'maintain', 1800, NULL, 61.5);
+INSERT INTO plans VALUES ('2024-02-29', 'gain', 2100, 168.0, NULL);
+INSERT INTO meals VALUES ('070e3264-9f80-4c99-8065-29f23c193040', '2024-02-29', 'lunch', '测试餐一', 210,
+                           TIMESTAMP WITH TIME ZONE '2024-02-29 01:00:00.123456+08:00');
+INSERT INTO meals VALUES ('8300c782-45f7-4c25-b2d1-a1a5c8637749', '2024-02-29', 'lunch', '测试餐二', 315,
+                           TIMESTAMP WITH TIME ZONE '2024-02-29 01:00:01+08:00');
