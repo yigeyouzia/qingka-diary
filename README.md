@@ -1,6 +1,6 @@
 # 轻卡日记
 
-Vue 3 + TypeScript、Java 21 + Spring Boot、AgentScope Java。面向饮食记录的单机网页版，提供每日签到、按餐次记账和手动热量目标。使用本机 MySQL，无需微信环境或模型密钥。
+Vue 3 + TypeScript、Java 21 + Spring Boot、AgentScope Java。面向饮食记录的单机网页版，提供每日签到、按餐次记账和手动热量目标。使用本机 MySQL。图片识别按需配置百炼密钥，其他功能可离线使用。
 
 [本次交付和验收](DELIVERY.md) · [调研与路线图](docs/PLAN.md) · [接口约定](docs/API.md) · [持续交付指南](docs/CONTINUITY.md) · [维护约定](AGENTS.md)
 
@@ -33,7 +33,16 @@ Vue 3 + TypeScript、Java 21 + Spring Boot、AgentScope Java。面向饮食记�
 - 点击头像 → **我的日记**，首次使用空库时从空白档案开始。个人数据保存到本机 MySQL 的 `kaluli` 库，重启可继续使用。它是单机共享空间，没有账号认证。仅在可信本机使用，避免开放到公网。
 - 在「热量计划」中可选择减脂、维持、增肌，记录可选身高体重，手动填写每日千卡。示例值仅用于演示。新目标从今天生效，历史日期仍取当时的计划。
 - 点击餐次右侧的加号新增，点「饮食记录」里的已有条目编辑或删除。可补记过去的餐食。签到只允许当天，按上海时区计算。
-- 「拍照记录」可选图或在支持的设备上唤起拍摄，照片只在本次弹窗预览。名称和热量手动填写。尚未调用视觉模型，也没有自动生成个性化目标。
+- 「拍照记录」支持本机预览、主动识别和手动填写。目标保持手动设置。
+
+## 单次图片识别
+
+使用 AgentScope Java 和阿里云百炼 `qwen3-vl-plus`。在启动 Java 的环境中设置 `DASHSCOPE_API_KEY`，按需设置北京地域业务空间的 `DASHSCOPE_BASE_URL`（以 `/compatible-mode/v1` 结尾）。本机脚本支持在 `~/.config/kaluli/vision.env` 分两行写入这两个变量，格式为 `变量名=值`，权限设为 600。直接运行 JAR 或在 IDE 启动时请设置进程环境变量。修改后重启。
+
+1. 打开「拍照记录」，选择不超过 10 MiB 的 JPG、PNG 或 WebP。此时仅在本机预览。
+2. 点击「识别这顿饭」后，网页将压缩图发给本机 Java，Java 重新编码后向百炼发一次请求，可能产生模型费用。模型处理与留存按提供方规则执行。
+3. 核对整餐千卡、食物明细和用油提示。混合菜、份量和遮挡会影响估算。点击「填入名称和热量」后可以修改，关闭弹窗即放弃。
+4. 只有另行点击「保存记录」才按现有手填方式保存名称、热量、日期和餐次。识别本身不保存照片、明细、原估算或调用历史。详见 [接口与示例](docs/API.md)。
 
 ## 开发方式
 
@@ -68,7 +77,7 @@ npm --prefix web run dev
 | --- | --- |
 | [App.vue](web/src/App.vue) · [组件](web/src/components) · [样式](web/src/style.css) | 哈希导航、弹窗、三页布局与响应式样式 |
 | [diary.ts](web/src/diary.ts) · [storage.ts](web/src/storage.ts) | 日期、连续天数、有效目标、数据类型和两种存储 |
-| [Java 源码](server/src/main/java/cn/kaluli) | 控制器、服务、MyBatis-Plus 和 AgentScope 消息构造 |
+| [Java 源码](server/src/main/java/cn/kaluli) | 控制器、服务、MyBatis-Plus 和 AgentScope 图片识别 |
 | [版本迁移](server/src/main/resources/db/migration/V1__diary.sql) · [Mapper XML](server/src/main/resources/mapper) · [YAML](server/src/main/resources/application.yaml) | 签到、计划、餐食与本机配置 |
 | [测试](web/test) · [接口测试](server/src/test/java/cn/kaluli/ApiTest.java) | 前端、真实浏览器、持久化和后端用例 |
 | [插画和提示词](docs/ART.md) · [变更日志](CHANGELOG.md) | 视觉资源来源及版本记录 |

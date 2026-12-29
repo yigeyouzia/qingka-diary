@@ -5,8 +5,8 @@
 ## 项目范围
 
 - 当前交付为中文饮食网站。签到是每日打卡，个人日记为单机共享。保持饮食摄入主线，不自动引入运动消耗或课程。
-- 网页使用 Vue 3、TypeScript 和 Vite。Java 21、Spring Boot MVC、MyBatis-Plus 与 MySQL 提供本地接口。AgentScope Java 目前只构造消息。自动识别与自动推荐由用户后续逐项推进。
-- 体验数据和个人数据分离。图片仅在本地弹窗内预览。未接入模型时保留清晰的手填路径，禁止把示例结果显示成真实估计。
+- 网页使用 Vue 3、TypeScript 和 Vite。Java 21、Spring Boot MVC、MyBatis-Plus 与 MySQL 提供本地接口。AgentScope Java 通过百炼兼容接口做单次图片识别。个性化目标推荐后置。
+- 体验数据和个人数据分离。选择图片只在本地预览，只有用户明确点击识别才发送压缩图。结果只在弹窗展示，手填路径始终保留。禁止把示例结果显示成真实估计。
 
 ## Java 后端约束
 
@@ -17,12 +17,13 @@
 - 普通单表增删改查优先用 BaseMapper、IService 和 LambdaWrapper。所有自定义 SQL 必须落到 server/src/main/resources/mapper/ 下的同名 Mapper XML。禁止注解 SQL、Java 拼接 SQL 和绕过 XML 的原生 SQL 片段。
 - Spring Boot 应用配置统一使用 application.yaml 和按需拆分的 application-{profile}.yaml。凭据从环境变量注入，禁止提交本机凭据或引入 application.properties。
 - docs/sql/ 只放评审草案，正式迁移在 server/src/main/resources/db/migration/，用 Flyway 追加版本，勿修改已应用脚本。保留现有签到与手动目标。用户、账号和个性化推荐后置。
-- 餐食采用单表 tb_meal，food_items 存 JSON 数组。AI 给出整餐估算，保留 ai_total_calories 原值，用户可改 total_calories。统计只用确认后的最终值，明细之和不得覆盖总值。无需预置食物库。云端选型见 [部署评审](docs/CLOUD.md)。
+- 餐食采用单表 tb_meal，food_items 存 JSON 数组。当前识别不入库，手动保存只提交 v1 的餐食摘要。未来接入识别确认时保留 ai_total_calories 原值，用户可改 total_calories。统计只用确认后的最终值，明细之和不得覆盖总值。无需预置食物库。云端选型见 [部署评审](docs/CLOUD.md)。
 
 ## 关键文件与不变量
 
 - web/src/App.vue 管理导航、模式和弹窗。组件在 web/src/components，日期、类型、聚合与示例在 diary.ts，个人模式 HTTP 调用和体验存储在 storage.ts。
 - server/src/main/java/cn/kaluli 中 dto/Diary 是协议，controller/DiaryController 负责请求，service/impl/DiaryServiceImpl 校验业务日期并控制事务，utils/MealPhotoMessage 只接收已处理的 JPEG。变更协议同步 docs/API.md 和 TypeScript。
+- 单次识别用 MealEstimateServiceImpl，禁止自动重试、自动记账和存储调用历史。服务端密钥及业务空间地址由环境变量注入，不得写入仓库。自动测试仅调用本地模拟服务，真实付费请求需用户授权。
 - 使用上海业务日。签到按日期去重，今天未签从昨天倒数。计划按生效日查询。更新餐食复用原 UUID。汇总只含选中日期的条目，超出目标用正数表达。
 - 不把数据库、照片、密钥或个人记录写入源码、截图、日志、测试样本和发布包。通过 scripts/test-mysql 创建一次性测试库，保护业务库和 server/data。数据库结构变动先准备迁移与回滚方案。
 - 导航适配桌面和手机。新功能同时检查无数据、加载、错误、键盘操作与 320 像素宽屏幕。保留清晰焦点和减少动画偏好。

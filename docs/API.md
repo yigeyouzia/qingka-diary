@@ -12,8 +12,47 @@
 | PUT | /plans | 一个 Plan，日期只能是今天 | Diary |
 | PUT | /meals | 一个 Meal，按客户端 UUID 新建或整体更新 | Diary |
 | DELETE | /meals/{id} | UUID，不存在也返回成功 | Diary |
+| POST | /meal-estimates | 单张 JPEG 二进制请求体 | 一次识别结果，不修改日记 |
 
-以上成功响应均为 200。传入 JSON 时指定 `Content-Type: application/json`。日期与服务端今天冲突返回 409。日期、枚举、字段范围或 JSON 错误返回 400。客户端按状态码处理，不依赖错误正文。/health 的 photoRecognition 为 false，应用未暴露照片上传接口。
+以上成功响应均为 200。传入 JSON 时指定 `Content-Type: application/json`。日期与服务端今天冲突返回 409。日期、枚举、字段范围或 JSON 错误返回 400。`/health` 的 `photoRecognition` 只表示已配置模型客户端，探测本身不调用百炼。
+
+### 单张餐食图片
+
+用户选择图片后仅在浏览器预览。确认发送后，网页将 JPG、PNG 或 WebP 转为最长边 1600 像素的 JPEG。Java 读取至多 4 MiB 的有效请求体，在解码前检查图片边长和像素数量，重绘图片以移除原始元数据。服务端在内存中完成处理，禁止缓存响应，不写数据库。移除图片或关闭弹窗可以停止网页等待，已发往模型的请求仍可能计费。
+
+已获图片使用授权且确认愿意调用模型时，可在终端单独请求一次。请使用非隐私样图。密钥只配置在 Java 服务端。
+
+```bash
+curl --fail-with-body -sS http://127.0.0.1:8080/api/v1/meal-estimates \
+  -H 'Content-Type: image/jpeg' --data-binary @meal.jpg
+```
+
+成功响应示例为人工构造的协议样例。
+
+```json
+{
+  "mealName": "鸡肉饭",
+  "aiTotalCalories": 620,
+  "foodItems": [
+    {"name": "米饭", "weight": 150, "calories": 180},
+    {"name": "鸡肉", "weight": null, "calories": 390}
+  ],
+  "note": "请确认酱料和用油量。"
+}
+```
+
+`weight` 单位为克，`calories` 单位为千卡，未知数字用 null。整餐值必须是 1 到 99999 的整数。已知全部单项热量且合计与整餐估算不同时，网页提示核对。填表取整餐估算，可手动修改。手动保存仅提交 v1 的 Meal，不提交识别请求、草稿 ID 或原图。
+
+使用 AgentScope Java 直接调用百炼 `qwen3-vl-plus`，关闭思考、流式响应和自动重试。按[百炼结构化输出说明](https://help.aliyun.com/zh/model-studio/qwen-structured-output)使用支持图片的 Chat Completions JSON Schema 模式，再校验字段。详见[视觉理解](https://help.aliyun.com/zh/model-studio/vision)和[地域及接入域名](https://help.aliyun.com/zh/model-studio/regions)。
+
+| 状态 | error | 行为 |
+| --- | --- | --- |
+| 400 / 413 / 415 | INVALID_IMAGE / IMAGE_TOO_LARGE / HTTP 媒体类型不符 | 拦截无效 JPEG、过大图片和错误类型 |
+| 422 | NO_FOOD | 未辨认出食物，换图或手填 |
+| 429 | VISION_BUSY / VISION_LIMIT | 本机已有识别请求或上游限流 |
+| 502 | VISION_AUTH / INVALID_ESTIMATE / VISION_UPSTREAM | 模型鉴权失败、输出不合规或上游异常 |
+| 503 | VISION_DISABLED | 未配置密钥，仍可手填 |
+| 504 | VISION_TIMEOUT | 服务端等待上限默认 35 秒，网页上限 45 秒 |
 
 ### Diary 示例
 
@@ -50,9 +89,8 @@ curl -fsS http://127.0.0.1:8080/api/v1/health
 | 候选接口 | 数据流 | 准入条件 |
 | --- | --- | --- |
 | POST /plan-estimates | 输入年龄、公式参数、身高、体重、活动等级与方向，返回建议范围、依据和版本。用户确认后才 PUT /plans | 适用范围与防护阈值经过复核，异常输入回手动模式 |
-| POST /meal-estimates | 提交经同意的图片，返回可核验的草稿 ID、AI 整餐估算 `aiTotalCalories`、`foodItems` 数组与待确认点 | 校验文件、去除元数据、限流、超时、撤销。整餐估算缺失时提示重试或手填 |
 | POST /meal-estimates/{id}/confirm | 提交草稿绑定的餐食 UUID、名称、业务日期、餐次、确认后的食物数组，可选填最终 `kcal`。省略则使用 AI 整餐估算 | 服务端核验草稿、原估算与 UUID。确认才入账，重复请求返回已有记录且不覆盖后续修改 |
 
 每项含 `name`、`weight`（克）和 `calories`（千卡）。按[单表设计](sql/README.md)保留 AI 原估算，客户端不能改写。`kcal` 始终表示最终整餐热量，允许人工修改。编辑明细不自动更新总值。旧 v1 保存请求缺少新字段时保留已有的明细、来源与原估算。将来实施时再同步 Java 协议和前端类型。
 
-服务端现有 [MealPhotoMessage](../server/src/main/java/cn/kaluli/utils/MealPhotoMessage.java) 只把预先处理的 JPEG 封装为 AgentScope 消息，未连接提供商。模型不持有数据库写权限。微信接入前新增认证、用户隔离和传输保护。
+确认接口需先设计可核验的草稿 ID 和权限边界。当前识别结果不包含草稿 ID。微信接入前新增认证、用户隔离和传输保护。

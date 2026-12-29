@@ -43,6 +43,8 @@ void recordOnce(@Param("day") LocalDate day);
 - 单表服务使用 `IXxxService extends IService<Xxx>` 和 `XxxServiceImpl extends ServiceImpl<XxxMapper, Xxx>`。当前版本从 `com.baomidou.mybatisplus.spring.service` 引入服务接口。独立日记聚合服务没有对应数据表。
 - 每张表有一个声明 `@TableName` 和 `@TableId` 的实体。餐食使用稳定的外部 UUID。餐次代码由 DTO 显式转换，禁止使用枚举顺序推导。JSON 列通过 Jackson3TypeHandler 映射到食物列表，子项是值对象。详见[单表设计](sql/README.md)。
 
+[MealEstimateController](../server/src/main/java/cn/kaluli/controller/MealEstimateController.java) 独立于日记事务。[识别服务](../server/src/main/java/cn/kaluli/service/impl/MealEstimateServiceImpl.java) 用单个 AgentScope 模型调用处理一张图。图片在内存中检查并重编码，返回值同时受 [JSON Schema](../server/src/main/resources/meal-estimate.schema.json) 和 Java 校验约束。复用 Chat Completions 兼容协议，请求地址为阿里云百炼。无工具、会话记忆和自动重试。接口不调用任何 Mapper。
+
 ## 三、MyBatis-Plus 与 XML
 
 普通读写优先用 BaseMapper、IService 和 LambdaWrapper。所有自定义业务 SQL 均放在 [resources/mapper](../server/src/main/resources/mapper)，包括分组统计、动态条件、显式锁和原子写入。无自定义语句时无需空 XML。
@@ -59,7 +61,7 @@ XML 的 namespace 等于接口全名，语句 id 等于方法名，不重载同�
 
 ## 四、配置与验证
 
-- [application.yaml](../server/src/main/resources/application.yaml) 统一管理本地地址、端口、MySQL 数据源、MyBatis-Plus、Flyway 和校验选项。应用配置只用 `.yaml`。凭据来自环境变量，不进仓库。应用只监听回环地址，关闭照片上传和 SQL 参数日志。
+- [application.yaml](../server/src/main/resources/application.yaml) 统一管理本地地址、端口、MySQL 数据源、MyBatis-Plus、Flyway 和校验选项。应用配置只用 `.yaml`。凭据来自环境变量，不进仓库。应用只监听回环地址，关闭 multipart 表单上传。图片接口接收 JPEG 二进制请求体，禁用模型调试和 SQL 参数日志。
 - 使用 MySQL 8.0.19 以上版本。业务日使用 DATE。连接会话采用 UTC，创建与修改时间使用 DATETIME(6)，与上海日历日期分别处理。
 - 用 [测试入口](../scripts/test-mysql) 创建随机 MySQL 库。Java 用例在写入前检查库名，浏览器和重启测试各用独立库。运行 `./scripts/verify` 检查 XML 绑定、并发重试、JSON 读写、回滚和网页联调。
-- 迁移、校验和回退步骤见[持续交付指南](CONTINUITY.md)。身份隔离、AI 识别与云端部署尚未实现。
+- 迁移、校验和回退步骤见[持续交付指南](CONTINUITY.md)。身份隔离、识别历史和云端部署后置。
