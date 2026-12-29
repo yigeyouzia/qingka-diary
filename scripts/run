@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source ./scripts/java-env.sh
+if [[ ! -f server/target/kaluli.jar ]]; then
+  ./scripts/build
+fi
+source ./scripts/mysql-env.sh
+cd server
+echo "轻卡日记  http://127.0.0.1:${PORT:-8080}/"
+exec java -jar target/kaluli.jar "$@"

@@ -1,0 +1,26 @@
+{
+  "name": "kaluli-web",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "test": "../scripts/test-mysql node --experimental-strip-types --test test/*.test.ts",
+    "preview": "vite preview",
+    "test:e2e": "../scripts/test-mysql playwright test",
+    "screenshots": "node test/screenshots.mjs"
+  },
+  "dependencies": {
+    "@lucide/vue": "^1.96.0",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.0.0",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.0.0",
+    "vue-tsc": "^3.2.0"
+  }
+}
