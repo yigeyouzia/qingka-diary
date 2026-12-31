@@ -1,6 +1,7 @@
 package cn.kaluli.service.impl;
 
 import cn.kaluli.dto.Diary;
+import cn.kaluli.dto.PlanDTO;
 import cn.kaluli.entity.CaloriePlan;
 import cn.kaluli.mapper.CaloriePlanMapper;
 import cn.kaluli.service.ICaloriePlanService;
@@ -19,9 +20,9 @@ public class CaloriePlanServiceImpl extends ServiceImpl<CaloriePlanMapper, Calor
      * @return 包含可选身高和体重的计划列表
      */
     @Override
-    public List<Diary.Plan> history() {
+    public List<PlanDTO> history() {
         return lambdaQuery().orderByAsc(CaloriePlan::getStartsOn).list().stream()
-                .map(p -> new Diary.Plan(p.getStartsOn(), Diary.Goal.valueOf(p.getGoal()),
+                .map(p -> new PlanDTO(p.getStartsOn(), Diary.Goal.valueOf(p.getGoal()),
                         p.getTargetKcal(), p.getHeightCm(), p.getWeightKg()))
                 .toList();
     }
@@ -32,13 +33,13 @@ public class CaloriePlanServiceImpl extends ServiceImpl<CaloriePlanMapper, Calor
      * @param plan 已通过日期和数值校验的手动目标
      */
     @Override
-    public void savePlan(Diary.Plan plan) {
+    public void savePlan(PlanDTO plan) {
         var row = new CaloriePlan();
-        row.setStartsOn(plan.date());
-        row.setTargetKcal(plan.target());
-        row.setGoal(plan.goal().name());
-        row.setHeightCm(plan.heightCm());
-        row.setWeightKg(plan.weightKg());
+        row.setStartsOn(plan.getDate());
+        row.setTargetKcal(plan.getTarget());
+        row.setGoal(plan.getGoal().name());
+        row.setHeightCm(plan.getHeightCm());
+        row.setWeightKg(plan.getWeightKg());
         baseMapper.upsert(row);
     }
 }

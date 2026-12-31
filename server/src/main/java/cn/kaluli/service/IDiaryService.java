@@ -1,6 +1,8 @@
 package cn.kaluli.service;
 
 import cn.kaluli.dto.Diary;
+import cn.kaluli.dto.MealDTO;
+import cn.kaluli.dto.PlanDTO;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -36,15 +38,15 @@ public interface IDiaryService {
      * @param plan 用户确认的目标及可选身体参数
      * @return 保存后的日记快照
      */
-    Diary savePlan(Diary.Plan plan);
+    Diary savePlan(PlanDTO plan);
 
     /**
      * 记录、补记或修改一顿饭。
      *
-     * @param meal 用户确认的餐食摘要
+     * @param meal 用户确认的餐食数据
      * @return 保存后的日记快照
      */
-    Diary saveMeal(Diary.Meal meal);
+    Diary saveMeal(MealDTO meal);
 
     /**
      * 按业务标识删除餐食，允许重复删除。

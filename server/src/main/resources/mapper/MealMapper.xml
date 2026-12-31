@@ -1,14 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.kaluli.mapper.MealMapper">
-    <!-- v1 只编辑摘要，保留明细、来源、原始估算和创建时间。 -->
-    <insert id="upsertManual">
-        INSERT INTO tb_meal (meal_uuid, meal_name, meal_type, meal_date, total_calories, food_items, source)
-        VALUES (#{mealUuid}, #{mealName}, #{mealType}, #{mealDate}, #{totalCalories}, JSON_ARRAY(), 1) AS incoming
+    <!-- 摘要编辑保留已有明细。首次登记的估算不随最终热量改变。 -->
+    <insert id="upsertConfirmed">
+        INSERT INTO tb_meal (
+            meal_uuid, meal_name, meal_type, meal_date, total_calories,
+            ai_total_calories, source, food_items
+        ) VALUES (
+            #{mealUuid}, #{mealName}, #{mealType}, #{mealDate}, #{totalCalories},
+            #{aiTotalCalories,jdbcType=INTEGER}, #{source},
+            #{foodItems,typeHandler=com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler}
+        ) AS incoming
         ON DUPLICATE KEY UPDATE
             meal_name = incoming.meal_name,
             meal_type = incoming.meal_type,
             meal_date = incoming.meal_date,
             total_calories = incoming.total_calories
+        <if test="aiTotalCalories != null">
+            , food_items = incoming.food_items
+            , ai_total_calories = COALESCE(tb_meal.ai_total_calories, incoming.ai_total_calories)
+            , source = incoming.source
+        </if>
     </insert>
 </mapper>

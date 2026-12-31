@@ -5,11 +5,12 @@
     <select id="days" resultType="java.time.LocalDate">
         SELECT recorded_on FROM check_ins ORDER BY recorded_on
     </select>
-    <select id="plans" resultType="cn.kaluli.dto.Diary$Plan">
-        SELECT starts_on, goal, target, height_cm, weight_kg FROM plans ORDER BY starts_on
+    <select id="plans" resultType="cn.kaluli.dto.PlanDTO">
+        SELECT starts_on AS "date", goal, target, height_cm AS "heightCm", weight_kg AS "weightKg"
+        FROM plans ORDER BY starts_on
     </select>
     <select id="meals" resultType="cn.kaluli.legacy.LegacyMapper$Entry">
-        SELECT CAST(id AS VARCHAR), recorded_on, category, name, kcal, created_at
+        SELECT CAST(id AS VARCHAR) AS "uuid", recorded_on AS "day", category, name, kcal, created_at AS "createdAt"
         FROM meals ORDER BY created_at, CAST(id AS VARCHAR)
     </select>
 </mapper>

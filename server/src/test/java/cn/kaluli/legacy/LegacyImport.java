@@ -82,8 +82,8 @@ public class LegacyImport {
             var entries = source.meals();
             var expected = new Diary(source.days(), source.plans(),
                     entries.stream().map(LegacyMapper.Entry::summary).toList());
-            expected.plans().forEach(this::validate);
-            expected.meals().forEach(this::validate);
+            expected.getPlans().forEach(this::validate);
+            expected.getMeals().forEach(this::validate);
             transaction.executeWithoutResult(status -> copyOrVerify(expected, entries));
         }
     }
@@ -91,10 +91,10 @@ public class LegacyImport {
     /**
      * 按 v1 约束校验旧记录，遇到异常值时中止整批导入。
      *
-     * @param value 待检查的计划或餐食摘要
+     * @param value 待检查的计划或餐食数据
      */
     private void validate(Object value) {
-        if (!validator.validate(value).isEmpty()) throw new IllegalArgumentException("Invalid legacy record");
+        if (!validator.validate(value).isEmpty()) throw new IllegalArgumentException("Invalid legacy data");
     }
 
     /**
@@ -107,23 +107,23 @@ public class LegacyImport {
     private void copyOrVerify(Diary expected, List<LegacyMapper.Entry> entries) {
         var current = diary.read();
         // 目标库只要有一条业务记录就进入比对流程，禁止自动合并。
-        if (current.checkIns().isEmpty() && current.plans().isEmpty() && current.meals().isEmpty()) {
-            for (var date : expected.checkIns()) {
+        if (current.getCheckIns().isEmpty() && current.getPlans().isEmpty() && current.getMeals().isEmpty()) {
+            for (var date : expected.getCheckIns()) {
                 var checkIn = new CheckIn();
                 checkIn.setRecordedOn(date);
                 checkIns.save(checkIn);
             }
-            expected.plans().forEach(plans::savePlan);
+            expected.getPlans().forEach(plans::savePlan);
             for (var entry : entries) {
                 var row = new Meal();
-                row.setMealUuid(entry.uuid());
-                row.setMealName(entry.name());
-                row.setMealDate(entry.day());
-                row.setMealType(entry.category().code());
-                row.setTotalCalories(entry.kcal());
+                row.setMealUuid(entry.getUuid());
+                row.setMealName(entry.getName());
+                row.setMealDate(entry.getDay());
+                row.setMealType(entry.getCategory().getCode());
+                row.setTotalCalories(entry.getKcal());
                 row.setSource(1);
                 row.setFoodItems(List.of());
-                row.setCreateTime(entry.createdAt().withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime());
+                row.setCreateTime(entry.getCreatedAt().withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime());
                 meals.save(row);
             }
         }
@@ -134,7 +134,7 @@ public class LegacyImport {
         var rows = meals.lambdaQuery().orderByAsc(Meal::getCreateTime, Meal::getMealUuid).list();
         for (int i = 0; i < rows.size(); i++) {
             var row = rows.get(i);
-            if (!row.getCreateTime().toInstant(ZoneOffset.UTC).equals(entries.get(i).createdAt().toInstant())
+            if (!row.getCreateTime().toInstant(ZoneOffset.UTC).equals(entries.get(i).getCreatedAt().toInstant())
                     || row.getSource() != 1 || !row.getFoodItems().isEmpty()) {
                 throw new IllegalStateException("Different meal metadata");
             }

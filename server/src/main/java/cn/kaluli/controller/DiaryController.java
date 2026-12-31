@@ -1,6 +1,8 @@
 package cn.kaluli.controller;
 
 import cn.kaluli.dto.Diary;
+import cn.kaluli.dto.MealDTO;
+import cn.kaluli.dto.PlanDTO;
 import cn.kaluli.service.IDiaryService;
 import cn.kaluli.service.IMealEstimateService;
 import jakarta.validation.Valid;
@@ -58,18 +60,18 @@ public class DiaryController {
      * @return 保存后的日记快照
      */
     @PutMapping("/plans")
-    Diary savePlan(@Valid @RequestBody Diary.Plan plan) {
+    Diary savePlan(@Valid @RequestBody PlanDTO plan) {
         return diary.savePlan(plan);
     }
 
     /**
-     * 提交一条手填餐食，新建和修改使用相同的请求结构。
+     * 保存手填或拍照确认的餐食，新建和修改使用相同的请求结构。
      *
      * @param meal 包含业务 UUID 的餐食记录
      * @return 保存后的日记快照
      */
     @PutMapping("/meals")
-    Diary saveMeal(@Valid @RequestBody Diary.Meal meal) {
+    Diary saveMeal(@Valid @RequestBody MealDTO meal) {
         return diary.saveMeal(meal);
     }
 

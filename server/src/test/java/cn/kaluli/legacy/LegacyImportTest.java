@@ -1,7 +1,8 @@
 package cn.kaluli.legacy;
 
 import cn.kaluli.MySqlTest;
-import cn.kaluli.dto.Diary;
+import cn.kaluli.dto.MealDTO;
+import cn.kaluli.dto.PlanDTO;
 import cn.kaluli.service.IDiaryService;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -44,16 +45,17 @@ class LegacyImportTest extends MySqlTest {
         importer.importBackup(file);
         importer.importBackup(file);
         var snapshot = diary.read();
-        assertThat(snapshot.checkIns()).containsExactly(LocalDate.of(2024, 2, 29));
+        assertThat(snapshot.getCheckIns()).containsExactly(LocalDate.of(2024, 2, 29));
         assertThat(checkIns.list().getFirst().getCheckedAt()).isNull();
-        assertThat(snapshot.plans()).extracting(Diary.Plan::target).containsExactly(1800, 2100);
-        assertThat(snapshot.meals()).extracting(Diary.Meal::kcal).containsExactly(210, 315);
+        assertThat(snapshot.getPlans()).extracting(PlanDTO::getTarget).containsExactly(1800, 2100);
+        assertThat(snapshot.getMeals()).extracting(MealDTO::getKcal).containsExactly(210, 315);
         assertThat(meals.list()).extracting(m -> m.getCreateTime())
                 .contains(LocalDateTime.parse("2024-02-28T17:00:00.123456"));
-        var first = snapshot.meals().getFirst();
-        diary.saveMeal(new Diary.Meal(first.id(), first.date(), first.category(), first.name(), 500));
+        var first = snapshot.getMeals().getFirst();
+        first.setKcal(500);
+        diary.saveMeal(first);
         assertThatThrownBy(() -> importer.importBackup(file)).isInstanceOf(IllegalStateException.class);
-        assertThat(diary.read().meals().getFirst().kcal()).isEqualTo(500);
+        assertThat(diary.read().getMeals().getFirst().getKcal()).isEqualTo(500);
     }
 
     @Test void failedMealRollsBackPreviouslyInsertedPlanAndCheckIn() {

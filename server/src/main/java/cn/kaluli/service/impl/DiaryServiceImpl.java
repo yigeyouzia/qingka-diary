@@ -1,6 +1,8 @@
 package cn.kaluli.service.impl;
 
 import cn.kaluli.dto.Diary;
+import cn.kaluli.dto.MealDTO;
+import cn.kaluli.dto.PlanDTO;
 import cn.kaluli.service.*;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -66,8 +68,8 @@ public class DiaryServiceImpl implements IDiaryService {
      */
     @Override
     @Transactional(isolation = Isolation.REPEATABLE_READ)
-    public Diary savePlan(Diary.Plan plan) {
-        requireToday(plan.date());
+    public Diary savePlan(PlanDTO plan) {
+        requireToday(plan.getDate());
         plans.savePlan(plan);
         return snapshot();
     }
@@ -75,17 +77,17 @@ public class DiaryServiceImpl implements IDiaryService {
     /**
      * 允许补录自 1900 年起的历史餐食，拒绝未来日期。
      *
-     * @param meal 已通过字段校验的餐食摘要
+     * @param meal 已通过字段校验的餐食数据
      * @return 保存后的日记快照
      * @throws ResponseStatusException 用餐日期超出允许范围时返回 HTTP 400
      */
     @Override
     @Transactional(isolation = Isolation.REPEATABLE_READ)
-    public Diary saveMeal(Diary.Meal meal) {
-        if (meal.date().isAfter(today()) || meal.date().isBefore(LocalDate.of(1900, 1, 1))) {
+    public Diary saveMeal(MealDTO meal) {
+        if (meal.getDate().isAfter(today()) || meal.getDate().isBefore(LocalDate.of(1900, 1, 1))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid meal date");
         }
-        meals.saveManual(meal);
+        meals.saveConfirmed(meal);
         return snapshot();
     }
 

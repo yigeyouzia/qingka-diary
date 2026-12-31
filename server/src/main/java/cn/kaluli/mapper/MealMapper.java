@@ -8,9 +8,9 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
  */
 public interface MealMapper extends BaseMapper<Meal> {
     /**
-     * 按 UUID 新增或编辑手填摘要，更新时保留食物明细、来源和原估算。
+     * 按 UUID 保存已确认餐食。摘要编辑保留食物明细、来源和首次估算。
      *
      * @param meal 已校验并转换餐次编码的餐食实体
      */
-    void upsertManual(Meal meal);
+    void upsertConfirmed(Meal meal);
 }

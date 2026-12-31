@@ -153,4 +153,62 @@ class ApiTest extends MySqlTest {
         assertThat(message.hasContentBlocks(ImageBlock.class)).isTrue();
         assertThat(message.getTextContent()).contains("确认");
     }
+
+    /**
+     * 验证同一条餐食的首次保存、重复提交、编辑和重新读回。
+     *
+     * @throws Exception 本地 HTTP 请求失败
+     */
+    @Test void confirmedMealRoundTrip() throws Exception {
+        var id = UUID.randomUUID();
+        var body = """
+                {"id":"%s","date":"2024-02-29","category":"lunch","name":"便当","kcal":560,
+                 "aiTotalCalories":620,"foodItems":[{"name":"米饭","weight":150.5,"calories":null}]}
+                """.formatted(id);
+        request("PUT", "meals", body, 200);
+        request("PUT", "meals", body, 200);
+        assertThat(meals.count()).isOne();
+        var row = meals.list().getFirst();
+        assertThat(row.getSource()).isEqualTo(2);
+        assertThat(row.getTotalCalories()).isEqualTo(560);
+        assertThat(row.getAiTotalCalories()).isEqualTo(620);
+        assertThat(row.getFoodItems().getFirst().getWeight()).isEqualByComparingTo("150.5");
+        assertThat(row.getImageUrl()).isNull();
+        request("PUT", "meals", body.replace("150.5", "125").replace("620", "701"), 200);
+        request("PUT", "meals", """
+                {"id":"%s","date":"2024-02-29","category":"lunch","name":"改名","kcal":530}
+                """.formatted(id), 200);
+        var saved = request("GET", "diary", "", 200).at("/meals/0");
+        assertThat(saved.get("kcal").asInt()).isEqualTo(530);
+        assertThat(saved.get("aiTotalCalories").asInt()).isEqualTo(620);
+        assertThat(saved.at("/foodItems/0/weight").asInt()).isEqualTo(125);
+        assertThat(saved.at("/foodItems/0/calories").isNull()).isTrue();
+        assertThat(saved.has("estimateComplete")).isFalse();
+        var updated = meals.getById(row.getId());
+        assertThat(updated.getCreateTime()).isEqualTo(row.getCreateTime());
+        assertThat(updated.getSource()).isEqualTo(2);
+    }
+
+    /**
+     * 缺少配对字段或明细非法时，拒绝整次保存。
+     *
+     * @throws Exception 本地 HTTP 请求失败
+     */
+    @Test void invalidMealDetailsAreRejected() throws Exception {
+        var json = """
+                {"id":"%s","date":"2024-02-29","category":"lunch","name":"便当","kcal":560,%s}
+                """;
+        var item = """
+                "foodItems":[{"name":"米饭","weight":150,"calories":null}]
+                """;
+        var ai = "\"aiTotalCalories\":620";
+        var tooMany = String.join(",", java.util.Collections.nCopies(21, "{\"name\":\"配菜\"}"));
+        for (String extra : List.of(ai, item, ai + ",\"foodItems\":[]",
+                ai + ",\"foodItems\":[" + tooMany + "]", ai + "," + item.replace("null", "-1"),
+                ai + ",\"foodItems\":[null]", ai + "," + item.replace("150", "-1"),
+                ai + "," + item.replace("米饭", " "), ai.replace("620", "0") + "," + item)) {
+            request("PUT", "meals", json.formatted(UUID.randomUUID(), extra), 400);
+        }
+        assertThat(meals.count()).isZero();
+    }
 }
