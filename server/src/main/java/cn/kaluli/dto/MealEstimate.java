@@ -1,33 +1,34 @@
 package cn.kaluli.dto;
 
+import cn.kaluli.entity.FoodItem;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
-import java.math.BigDecimal;
 import java.util.List;
+import lombok.Data;
 
 /**
- * 单次识别的临时结果，不包含照片、日记 ID 或数据库字段。
- *
- * @param mealName 整餐的简短中文名称
- * @param aiTotalCalories 模型独立给出的整餐千卡，不按明细重算
- * @param foodItems 可见食物及其估算值
- * @param note 需要用户确认的份量、用油等信息
+ * 视觉模型当次返回的餐食估算。仅供弹窗核对，不包含照片、日记 ID 或入账字段。
  */
-public record MealEstimate(
-        @NotBlank @Size(max = 80) String mealName,
-        @NotNull @Min(1) @Max(99999) Integer aiTotalCalories,
-        @NotEmpty @Size(max = 20) List<@NotNull @Valid Item> foodItems,
-        @NotNull @Size(max = 200) String note) {
+@Data
+public class MealEstimate {
+    /** 模型建议的整餐名称。 */
+    @NotBlank
+    @Size(max = 80)
+    private String mealName;
 
-    /**
-     * 无法可靠判断的单项数字保留为空。
-     *
-     * @param name 食物名称
-     * @param weight 估计可食重量，单位为克
-     * @param calories 估计热量，单位为千卡
-     */
-    public record Item(
-            @NotBlank @Size(max = 80) String name,
-            @Positive @Max(99999) BigDecimal weight,
-            @PositiveOrZero @Max(99999) BigDecimal calories) {}
+    /** 模型独立估算的整餐热量，单位为千卡。 */
+    @NotNull
+    @Min(1)
+    @Max(99999)
+    private Integer aiTotalCalories;
+
+    /** 模型辨认出的食物明细，空数组表示没有可识别食物。 */
+    @NotEmpty
+    @Size(max = 20)
+    private List<@NotNull @Valid FoodItem> foodItems;
+
+    /** 需要用户核对的份量、用油等提示，只展示在识别结果中。 */
+    @NotNull
+    @Size(max = 200)
+    private String note;
 }

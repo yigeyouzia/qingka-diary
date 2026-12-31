@@ -17,6 +17,8 @@ data/
 node_modules/
 dist/
 target/
+# 手动批量识别使用的本机照片
+/server/src/test/java/cn/kaluli/agent/images/
 test-results/
 playwright-report/
 releases/

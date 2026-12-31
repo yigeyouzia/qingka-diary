@@ -26,11 +26,26 @@ public final class MealImage {
      * @throws EstimateException 图片无效、超过大小或像素限制
      */
     public static byte[] sanitize(InputStream input) {
+        return sanitize(input, "jpg");
+    }
+
+    /**
+     * 按指定格式解码首帧，沿用图片大小与像素限制，统一输出去除元数据的 JPEG。
+     * HTTP 入口固定使用 JPEG，本地图片测试可以指定其他 ImageIO 支持的扩展名。
+     *
+     * @param input 图片输入流
+     * @param suffix 不含点号的图片扩展名
+     * @return 适合发往模型的 JPEG 字节
+     * @throws EstimateException 格式不支持、图片无效或超过限制
+     */
+    public static byte[] sanitize(InputStream input, String suffix) {
         try {
             byte[] bytes = input.readNBytes(MAX_BYTES + 1);
             if (bytes.length > MAX_BYTES) throw new EstimateException(HttpStatus.CONTENT_TOO_LARGE, "IMAGE_TOO_LARGE");
             try (var stream = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
-                var reader = ImageIO.getImageReadersByFormatName("JPEG").next();
+                var readers = ImageIO.getImageReadersBySuffix(suffix);
+                if (!readers.hasNext()) throw new IOException();
+                var reader = readers.next();
                 try {
                     reader.setInput(stream, true, true);
                     int width = reader.getWidth(0);
