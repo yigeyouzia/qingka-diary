@@ -26,6 +26,25 @@ try {
   await page.getByRole('link', {name:'热量计划'}).click()
   await page.locator('.plan-layout').waitFor()
   await save('plan')
+  // 只在隔离的体验会话中准备一条已确认餐食，不读取个人日记或调用模型。
+  await page.evaluate(() => {
+    const diary = JSON.parse(localStorage.getItem('kaluli.demo.v1'))
+    const sample = diary.meals.find(meal => meal.name === '鸡胸肉蔬菜饭')
+    sample.name = '示例 · 鸡胸肉蔬菜饭'
+    sample.aiTotalCalories = 690
+    sample.foodItems = [
+      {name:'糙米饭',weight:180,calories:210},
+      {name:'鸡胸肉',weight:160,calories:265},
+      {name:'炒时蔬',weight:200,calories:165}
+    ]
+    localStorage.setItem('kaluli.demo.v1', JSON.stringify(diary))
+  })
+  await page.setViewportSize({width:1280, height:960})
+  await page.reload({waitUntil:'networkidle'})
+  await page.getByRole('link', {name:'饮食记录'}).click()
+  await page.getByText('示例 · 鸡胸肉蔬菜饭').click()
+  await page.getByText('AI 原估算 690 千卡').waitFor()
+  await save('meal-details')
 } finally {
   await browser.close()
 }

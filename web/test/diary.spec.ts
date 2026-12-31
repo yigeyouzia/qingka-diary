@@ -136,7 +136,8 @@ test('recognition errors preserve manual input and removing photo cancels waitin
   const hold = new Promise<void>(resolve => { release = resolve })
   let calls = 0
   await page.route('**/api/v1/meal-estimates', async route => {
-    if (++calls > 1) await hold
+    if (++calls === 2) return route.fulfill({status:429,json:{error:'VISION_BUSY'}})
+    if (calls > 2) await hold
     await route.fulfill({status:422,json:{error:'NO_FOOD'}})
   })
   await page.getByText('拍照记录').click()
@@ -145,11 +146,117 @@ test('recognition errors preserve manual input and removing photo cancels waitin
   await page.getByRole('button', {name:'识别这顿饭'}).click()
   await expect(page.getByRole('alert')).toContainText('没有辨认出食物')
   await page.getByRole('button', {name:'识别这顿饭'}).click()
+  await expect(page.getByRole('alert')).toContainText('识别服务繁忙')
+  await expect(page.getByLabel('食物名称')).toHaveValue('手动名称')
+  await page.getByRole('button', {name:'识别这顿饭'}).click()
   await expect(page.getByRole('button', {name:'正在识别…'})).toBeDisabled()
-  await expect.poll(() => calls).toBe(2)
+  await expect.poll(() => calls).toBe(3)
   await page.getByRole('button', {name:'移除照片'}).click()
   release()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByLabel('食物名称')).toHaveValue('手动名称')
   await expect(page.getByLabel('选择餐食照片')).toBeAttached()
+})
+
+async function applySampleEstimate(page: Page) {
+  await page.route('**/api/v1/health', route => route.fulfill({json:{photoRecognition:true}}))
+  await page.route('**/api/v1/meal-estimates', route => route.fulfill({json:{
+    mealName:'示例便当', aiTotalCalories:620, note:'用油待确认',
+    foodItems:[{name:'米饭',weight:150,calories:180},{name:'鸡肉',weight:null,calories:390}]
+  }}))
+  await page.getByText('拍照记录').click()
+  await page.getByLabel('选择餐食照片').setInputFiles('src/assets/meals.webp')
+  await page.getByRole('button',{name:'识别这顿饭'}).click()
+  await page.getByRole('button',{name:'填入名称和热量'}).click()
+  await expect(page.getByText('AI 原估算 620 千卡')).toBeVisible()
+}
+
+test('confirmed photo meal saves once and reopens with editable items and final calories', async ({page}) => {
+  await page.setViewportSize({width:320, height:760})
+  await page.getByLabel('切换日记').click()
+  await page.getByText('我的日记').click()
+  const writes: unknown[] = []
+  page.on('request', req => {
+    if (req.method() === 'PUT' && req.url().endsWith('/meals')) writes.push(req.postDataJSON())
+  })
+  await applySampleEstimate(page)
+  await page.getByLabel('重量（克）').first().fill('125.5')
+  await page.getByLabel('单项千卡').first().fill('')
+  const addItem = page.getByRole('button',{name:'添加食物'})
+  expect(await addItem.evaluate(el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth)).toBe(true)
+  await addItem.click()
+  await expect(page.getByLabel('单项名称').last()).toBeFocused()
+  await page.getByLabel('单项名称').last().fill('汤')
+  await page.getByLabel('单项千卡').last().fill('0')
+  expect(await page.locator('dialog').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  expect(writes).toEqual([])
+  await addMeal(page,'测试确认便当',560)
+  expect(writes).toHaveLength(1)
+  expect(writes[0]).toMatchObject({kcal:560,aiTotalCalories:620,foodItems:[
+    {name:'米饭',weight:125.5,calories:null},{name:'鸡肉',weight:null,calories:390},{name:'汤',weight:null,calories:0}
+  ]})
+  expect(writes[0]).not.toHaveProperty('note')
+  await page.reload()
+  await page.getByRole('link',{name:'饮食记录'}).click()
+  await page.getByText('测试确认便当').click()
+  await expect(page.getByLabel('热量（千卡）')).toHaveValue('560')
+  await expect(page.getByLabel('重量（克）').first()).toHaveValue('125.5')
+  await expect(page.getByLabel('单项千卡').first()).toHaveValue('')
+  await page.getByLabel('移除第 3 项').click()
+  await page.getByRole('button',{name:'恢复估算'}).click()
+  await expect(page.getByLabel('热量（千卡）')).toHaveValue('620')
+  await page.keyboard.press('Escape')
+  await page.getByText('测试确认便当').click()
+  await expect(page.getByLabel('单项名称')).toHaveCount(3)
+  await expect(page.getByLabel('热量（千卡）')).toHaveValue('560')
+  await page.getByLabel('移除第 3 项').click()
+  await addMeal(page,'测试确认便当',530)
+  await page.reload()
+  await page.getByText('测试确认便当').click()
+  await expect(page.getByLabel('单项名称')).toHaveCount(2)
+  await expect(page.getByText('AI 原估算 620 千卡')).toBeVisible()
+  await expect(page.getByLabel('热量（千卡）')).toHaveValue('530')
+})
+
+test('removing the applied photo leaves only manual values in the demo diary', async ({page}) => {
+  const writes: string[] = []
+  page.on('request', req => { if (req.method() === 'PUT') writes.push(req.url()) })
+  await applySampleEstimate(page)
+  await page.getByLabel('移除照片').click()
+  await expect(page.getByLabel('单项名称')).toHaveCount(0)
+  await expect(page.getByLabel('食物名称')).toHaveValue('示例便当')
+  await addMeal(page, '手动保存样例', 400)
+  await page.reload()
+  await page.getByRole('link',{name:'饮食记录'}).click()
+  await page.getByText('手动保存样例').click()
+  await expect(page.getByLabel('单项名称')).toHaveCount(0)
+  expect(writes).toEqual([])
+})
+
+test('retry after a lost save response reuses the meal UUID without a second recognition', async ({page}) => {
+  await page.getByLabel('切换日记').click()
+  await page.getByText('我的日记').click()
+  const ids: string[] = []
+  let calls = 0
+  page.on('request', req => { if (req.url().endsWith('/meal-estimates')) calls++ })
+  await page.route('**/api/v1/meals', async route => {
+    ids.push(route.request().postDataJSON().id)
+    if (ids.length === 1) {
+      const committed = await route.fetch()
+      expect(committed.ok()).toBeTruthy()
+      await route.abort()
+    } else await route.continue()
+  })
+  await applySampleEstimate(page)
+  await page.getByLabel('食物名称').fill('断线重试测试')
+  await page.getByRole('button', {name:'保存记录'}).click()
+  await expect(page.getByRole('alert')).toContainText('重试')
+  await expect(page.getByLabel('单项名称')).toHaveCount(2)
+  await page.getByRole('button', {name:'保存记录'}).click()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  expect(ids).toHaveLength(2)
+  expect(ids[0]).toBe(ids[1])
+  expect(calls).toBe(1)
+  await page.getByRole('link',{name:'饮食记录'}).click()
+  await expect(page.getByText('断线重试测试')).toHaveCount(1)
 })

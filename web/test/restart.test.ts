@@ -28,16 +28,22 @@ async function withServer(check: (url: string) => Promise<void>) {
   }
 }
 
-test('personal meal survives a Java restart using an isolated MySQL database', async () => {
+test('manual and adjusted photo meals survive a Java restart using an isolated MySQL database', async () => {
   const meal = { id: crypto.randomUUID(), date: '2020-02-29', category: 'lunch', name: '测试便当', kcal: 450 }
+  const photoMeal = {
+    ...meal, id: crypto.randomUUID(), name: '测试拍照餐', kcal: 560, aiTotalCalories: 620,
+    foodItems: [{ name: '米饭', weight: 125.5, calories: null }, { name: '鸡肉', weight: null, calories: 390 }]
+  }
   await withServer(async url => {
-    const response = await fetch(url + 'meals', {
-      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(meal)
-    })
-    assert.equal(response.status, 200)
+    for (const item of [meal, photoMeal]) {
+      const response = await fetch(url + 'meals', {
+        method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(item)
+      })
+      assert.equal(response.status, 200)
+    }
   })
   await withServer(async url => {
     const diary = await (await fetch(url + 'diary')).json()
-    assert.deepEqual(diary.meals, [meal])
+    assert.deepEqual(diary.meals, [meal, photoMeal])
   })
 })

@@ -1,7 +1,9 @@
+import type { FoodItem } from './diary'
+
 export interface MealEstimate {
   mealName: string
   aiTotalCalories: number
-  foodItems: Array<{ name: string; weight: number | null; calories: number | null }>
+  foodItems: FoodItem[]
   note: string
 }
 
@@ -9,7 +11,7 @@ const messages: Record<string, string> = {
   INVALID_IMAGE: '无法读取照片，请换一张再试。',
   IMAGE_TOO_LARGE: '图片过大，请裁剪后重试。',
   VISION_DISABLED: '尚未配置百炼密钥，请手动填写。',
-  VISION_BUSY: '还有一张照片正在识别，请稍后再试。',
+  VISION_BUSY: '识别服务繁忙，请稍后重试或手动填写。',
   VISION_LIMIT: '模型请求达到限额，请稍后再试。',
   VISION_TIMEOUT: '识别超时，请稍后重试或手动填写。',
   VISION_AUTH: '百炼鉴权失败，请检查密钥和业务空间。',

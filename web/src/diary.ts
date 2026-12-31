@@ -8,7 +8,16 @@ export type Plan = {
   heightCm: number | null
   weightKg: number | null
 }
-export type Meal = { id: string; date: string; category: Category; name: string; kcal: number }
+export type FoodItem = { name: string; weight: number | null; calories: number | null }
+export type Meal = {
+  id: string
+  date: string
+  category: Category
+  name: string
+  kcal: number
+  aiTotalCalories?: number
+  foodItems?: FoodItem[]
+}
 export type Diary = { checkIns: string[]; plans: Plan[]; meals: Meal[] }
 
 const dateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' })

@@ -3,8 +3,8 @@ import { Camera, ScanLine, X } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { recognize, type MealEstimate } from '../recognition'
 
-defineProps<{ disabled: boolean }>()
-defineEmits<{ apply: [estimate: MealEstimate] }>()
+defineProps<{ disabled: boolean; applied: boolean }>()
+const emit = defineEmits<{ apply: [estimate: MealEstimate]; reset: [] }>()
 const available = ref<boolean>()
 const picture = ref('')
 const error = ref('')
@@ -34,6 +34,7 @@ function clearImage() {
   current = undefined
   pending.value = false
   ready.value = false
+  if (result.value) emit('reset')
   result.value = undefined
   error.value = ''
   if (picture.value) URL.revokeObjectURL(picture.value)
@@ -80,13 +81,16 @@ onBeforeUnmount(clearImage)
     <div v-if="picture" class="preview">
       <img ref="image" :src="picture" alt="餐食预览" @load="ready = true"
         @error="clearImage(); error = '无法显示这张照片，请换一张'">
-      <button class="icon" type="button" aria-label="移除照片" @click="clearImage"><X :size="18" /></button>
+      <button class="icon" type="button" aria-label="移除照片" :disabled="disabled" @click="clearImage"><X :size="18" /></button>
     </div>
     <div v-else class="upload">
       <label><Camera :size="21" />选择餐食照片<input type="file" accept="image/jpeg,image/png,image/webp" @change="preview"></label>
       <label class="capture">打开相机<input type="file" accept="image/*" capture="environment" @change="preview"></label>
     </div>
-    <section v-if="result" class="estimate" aria-label="识别结果" aria-live="polite">
+    <template v-if="applied">
+      <p v-if="result?.note">{{ result.note }}</p>
+    </template>
+    <section v-else-if="result" class="estimate" aria-label="识别结果" aria-live="polite">
       <header><span>AI 估算</span><strong>{{ result.aiTotalCalories }} 千卡</strong></header>
       <b>{{ result.mealName }}</b>
       <details :open="result.foodItems.length <= 4">
@@ -100,7 +104,7 @@ onBeforeUnmount(clearImage)
       <p v-if="mismatch !== undefined" class="review">明细合计 {{ mismatch }} 千卡，与整餐估算不同，请核对份量和重复项。</p>
       <p v-if="result.note">{{ result.note }}</p>
       <button type="button" class="soft" :disabled="disabled" @click="$emit('apply', result)">填入名称和热量</button>
-      <p>可改总热量，保存时只记录下方表单。</p>
+      <p>填入后可修改食物明细和总热量。点击保存记录才会记账。</p>
     </section>
     <template v-else-if="available && picture">
       <button class="soft" type="button" :disabled="disabled || !ready || pending" @click="estimate">
